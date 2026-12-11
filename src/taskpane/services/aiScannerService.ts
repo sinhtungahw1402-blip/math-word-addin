@@ -1,7 +1,5 @@
 import * as pdfjsLib from 'pdfjs-dist';
-import katex from 'katex';
-import { mml2omml } from 'mathml2omml';
-import { isWordHost, InsertionResult, normalizeMathCode, enhanceOmmlDelimiters } from './wordService';
+import { isWordHost, InsertionResult, latexToOmml, normalizeMathCode } from './wordService';
 
 // Configure PDF.js worker
 if (typeof window !== 'undefined') {
@@ -1078,24 +1076,11 @@ export function convertMixedTextToOoxmlParagraphs(
         runsXml += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr><w:t xml:space="preserve">${escaped}</w:t></w:r>`;
       } else {
         try {
-          const normalizedContent = normalizeMathCode(token.content);
-          const rawMml = katex.renderToString(normalizedContent, { output: 'mathml', throwOnError: false });
-          const clean = rawMml
-            .replace(/<annotation[^>]*>[\s\S]*?<\/annotation>/gi, '')
-            .replace(/<annotation-xml[^>]*>[\s\S]*?<\/annotation-xml>/gi, '')
-            .match(/<math[\s\S]*?<\/math>/i);
-          if (clean) {
-            let omml = mml2omml(clean[0]);
-            omml = enhanceOmmlDelimiters(omml);
-            omml = sanitizeOmml(omml);
-            if (token.isDisplay) {
-              runsXml += `<m:oMathPara>${omml}</m:oMathPara>`;
-            } else {
-              runsXml += omml;
-            }
+          const omml = latexToOmml(token.content);
+          if (token.isDisplay) {
+            runsXml += `<m:oMathPara>${omml}</m:oMathPara>`;
           } else {
-            const esc = token.content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            runsXml += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr><w:t xml:space="preserve">${esc}</w:t></w:r>`;
+            runsXml += omml;
           }
         } catch {
           const esc = token.content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
